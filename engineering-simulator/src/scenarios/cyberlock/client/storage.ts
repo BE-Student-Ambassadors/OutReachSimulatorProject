@@ -1,14 +1,15 @@
 /**
  * CyberLock State Persistence
  *
- * Saves team progress, stage, score, and revealed hints.
+ * Saves team progress, stage, and revealed hints.
  * Note: Never persists combinations or solution keys.
  */
 
-import type { ScoreState, SessionData } from '../types'
+import type { SessionData } from '../types'
 
 const SESSION_KEY = 'besa_cyberlock_session_v1'
-const SCORE_KEY = 'besa_cyberlock_score_v1'
+const HINTS_KEY = 'besa_cyberlock_hints_v1'
+const LEGACY_SCORE_KEY = 'besa_cyberlock_score_v1'
 
 export function loadSavedSession(): SessionData | null {
   try {
@@ -34,28 +35,38 @@ export function clearSavedSession(): void {
   try {
     sessionStorage.removeItem(SESSION_KEY)
     localStorage.removeItem(SESSION_KEY)
-    sessionStorage.removeItem(SCORE_KEY)
-    localStorage.removeItem(SCORE_KEY)
+    sessionStorage.removeItem(HINTS_KEY)
+    localStorage.removeItem(HINTS_KEY)
+    sessionStorage.removeItem(LEGACY_SCORE_KEY)
+    localStorage.removeItem(LEGACY_SCORE_KEY)
   } catch {
     // ignore
   }
 }
 
-export function loadSavedScore(): ScoreState | null {
+export function loadSavedHints(): string[] {
   try {
-    const raw = sessionStorage.getItem(SCORE_KEY) || localStorage.getItem(SCORE_KEY)
-    if (!raw) return null
-    return JSON.parse(raw) as ScoreState
+    const raw = sessionStorage.getItem(HINTS_KEY) || localStorage.getItem(HINTS_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) return parsed as string[]
+    }
+    const legacy = sessionStorage.getItem(LEGACY_SCORE_KEY) || localStorage.getItem(LEGACY_SCORE_KEY)
+    if (legacy) {
+      const parsed = JSON.parse(legacy) as { hintsUsed?: unknown }
+      if (Array.isArray(parsed?.hintsUsed)) return parsed.hintsUsed as string[]
+    }
   } catch {
-    return null
+    // ignore
   }
+  return []
 }
 
-export function saveScore(score: ScoreState): void {
+export function saveHints(hints: string[]): void {
   try {
-    const json = JSON.stringify(score)
-    sessionStorage.setItem(SCORE_KEY, json)
-    localStorage.setItem(SCORE_KEY, json)
+    const json = JSON.stringify(hints)
+    sessionStorage.setItem(HINTS_KEY, json)
+    localStorage.setItem(HINTS_KEY, json)
   } catch {
     // ignore
   }

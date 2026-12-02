@@ -241,13 +241,12 @@ Warning: Raw hexadecimal byte stream exposed due to missing endpoint authorizati
   /**
    * Challenge 3: Combination verification
    */
-  public verifyCombination(sessionId: string, enteredCode: string): { success: boolean; message: string; points: number } {
+  public verifyCombination(sessionId: string, enteredCode: string): { success: boolean; message: string } {
     const session = this.sessions.get(sessionId)
     if (!session) {
       return {
         success: false,
         message: 'Session expired or not found. Please re-enter your lockbox serial number.',
-        points: 0,
       }
     }
 
@@ -256,7 +255,6 @@ Warning: Raw hexadecimal byte stream exposed due to missing endpoint authorizati
       return {
         success: false,
         message: 'Lockbox configuration missing for this session.',
-        points: 0,
       }
     }
 
@@ -265,7 +263,6 @@ Warning: Raw hexadecimal byte stream exposed due to missing endpoint authorizati
       return {
         success: false,
         message: 'The physical combination must be exactly 4 numeric digits.',
-        points: 0,
       }
     }
 
@@ -273,14 +270,12 @@ Warning: Raw hexadecimal byte stream exposed due to missing endpoint authorizati
       return {
         success: true,
         message: `ACCESS CODE CONFIRMED! Combination ${lockbox.combination} matches lockbox ${session.serial}.`,
-        points: 150,
       }
     }
 
     return {
       success: false,
       message: `Combination "${cleanInput}" is incorrect. The physical lock tumblers will not turn. Re-check the hexadecimal ASCII decoding table for each byte.`,
-      points: 0,
     }
   }
 

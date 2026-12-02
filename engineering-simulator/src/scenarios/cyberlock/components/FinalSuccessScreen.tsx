@@ -11,13 +11,12 @@ import {
   ChevronUp,
 } from 'lucide-react'
 import { play } from '../../../shared/audio/sfx'
-import type { ScoreState } from '../types'
 
 interface FinalSuccessScreenProps {
   serial: string
   teamName: string
   elapsedSeconds: number
-  scoreState: ScoreState
+  hintsUsedCount: number
   finalCombination: string
   onVerifyPhysicalLock: () => void
   physicalLockOpened: boolean
@@ -28,7 +27,7 @@ export function FinalSuccessScreen({
   serial,
   teamName,
   elapsedSeconds,
-  scoreState,
+  hintsUsedCount,
   finalCombination,
   onVerifyPhysicalLock,
   physicalLockOpened,
@@ -82,12 +81,12 @@ export function FinalSuccessScreen({
           </span>
         </div>
 
-        {/* Physical Lockbox Bonus Verification */}
+        {/* Physical Lockbox Verification */}
         <div className="max-w-xs mx-auto">
           {physicalLockOpened ? (
             <div className="rounded-xl bg-emerald-500/20 border border-emerald-400/40 p-2.5 text-xs text-emerald-300 font-bold flex items-center justify-center gap-2">
               <CheckCircle2 className="size-4 text-emerald-400" />
-              <span>Physical Lockbox Opened! (+50 pts)</span>
+              <span>Physical Lockbox Opened!</span>
             </div>
           ) : (
             <button
@@ -96,23 +95,14 @@ export function FinalSuccessScreen({
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#f29813] hover:bg-[#d98207] px-5 py-2.5 font-sans text-xs font-bold uppercase tracking-wider text-slate-950 shadow-md transition-all active:translate-y-0.5 cursor-pointer"
             >
               <Unlock className="size-4" />
-              <span>I Opened the Physical Lockbox! (+50 pts)</span>
+              <span>I Opened the Physical Lockbox!</span>
             </button>
           )}
         </div>
       </div>
 
       {/* Metrics Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-white rounded-xl border border-slate-200 p-3.5 text-center shadow-xs">
-          <span className="text-[10px] font-mono uppercase text-slate-500 block mb-0.5">
-            Total Score
-          </span>
-          <div className="text-2xl font-black text-[#003c6c] font-mono">
-            {scoreState.total} pts
-          </div>
-        </div>
-
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="bg-white rounded-xl border border-slate-200 p-3.5 text-center shadow-xs">
           <span className="text-[10px] font-mono uppercase text-slate-500 block mb-0.5">
             Time Taken
@@ -127,7 +117,7 @@ export function FinalSuccessScreen({
             Hints Used
           </span>
           <div className="text-2xl font-black text-slate-800 font-mono">
-            {scoreState.hintsUsed.length}
+            {hintsUsedCount}
           </div>
         </div>
 

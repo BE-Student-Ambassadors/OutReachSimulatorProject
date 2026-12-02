@@ -105,11 +105,10 @@ describe('CyberLock — Operation Vaultbreak', () => {
   })
 
   describe('Challenge 3: Combination Verification', () => {
-    it('verifies the correct 4-digit code and awards 150 points', () => {
+    it('verifies the correct 4-digit code', () => {
       const session = cyberlockService.createSession('BESA-0001', 'Team 1').session!
       const verifyRes = cyberlockService.verifyCombination(session.sessionId, '4826')
       expect(verifyRes.success).toBe(true)
-      expect(verifyRes.points).toBe(150)
       expect(verifyRes.message).toContain('ACCESS CODE CONFIRMED')
     })
 
@@ -117,7 +116,6 @@ describe('CyberLock — Operation Vaultbreak', () => {
       const session = cyberlockService.createSession('BESA-0001', 'Team 1').session!
       const verifyRes = cyberlockService.verifyCombination(session.sessionId, '9999')
       expect(verifyRes.success).toBe(false)
-      expect(verifyRes.points).toBe(0)
       expect(verifyRes.message).toContain('incorrect')
     })
   })

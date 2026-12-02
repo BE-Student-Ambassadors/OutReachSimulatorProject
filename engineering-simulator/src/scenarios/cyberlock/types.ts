@@ -55,17 +55,6 @@ export interface HintItem {
   level: 1 | 2 | 3
   title: string
   content: string
-  pointsDeducted: number
-}
-
-export interface ScoreState {
-  c1Points: number // default 100
-  c2Points: number // default 200
-  c3Points: number // default 150
-  physicalLockBonus: number // default 50
-  hintsUsed: string[] // IDs of revealed hints
-  hintPenalties: number // 0 (hints are free)
-  total: number
 }
 
 export interface SessionData {

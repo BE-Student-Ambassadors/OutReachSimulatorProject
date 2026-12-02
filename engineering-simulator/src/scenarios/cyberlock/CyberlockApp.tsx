@@ -18,11 +18,11 @@ import {
   loadSavedSession,
   saveSession,
   clearSavedSession,
-  loadSavedScore,
-  saveScore,
+  loadSavedHints,
+  saveHints,
 } from './client/storage'
 import { play } from '../../shared/audio/sfx'
-import type { ChallengeStage, ScoreState, SessionData, VaultRecord } from './types'
+import type { ChallengeStage, SessionData, VaultRecord } from './types'
 
 export function CyberlockApp() {
   const [session, setSession] = useState<SessionData | null>(loadSavedSession)
@@ -33,19 +33,7 @@ export function CyberlockApp() {
     () => session?.completedStages || [],
   )
 
-  const [scoreState, setScoreState] = useState<ScoreState>(() => {
-    const saved = loadSavedScore()
-    if (saved) return saved
-    return {
-      c1Points: 0,
-      c2Points: 0,
-      c3Points: 0,
-      physicalLockBonus: 0,
-      hintsUsed: [],
-      hintPenalties: 0,
-      total: 0,
-    }
-  })
+  const [hintsUsed, setHintsUsed] = useState<string[]>(loadSavedHints)
 
   // Simulated browser URL in Challenge 2
   const [browserUrl, setBrowserUrl] = useState('/portal')
@@ -87,47 +75,23 @@ export function CyberlockApp() {
     }
   }, [session, currentStage, completedStages])
 
-  // Persist score changes
+  // Persist hints changes
   useEffect(() => {
-    saveScore(scoreState)
-  }, [scoreState])
-
-  const recalculateScore = (
-    c1: number,
-    c2: number,
-    c3: number,
-    bonus: number,
-    hints: string[],
-  ): ScoreState => {
-    const penalties = 0 // Hints are free to encourage learning - no penalties deducted
-    const total = Math.max(0, c1 + c2 + c3 + bonus - penalties)
-    return {
-      c1Points: c1,
-      c2Points: c2,
-      c3Points: c3,
-      physicalLockBonus: bonus,
-      hintsUsed: hints,
-      hintPenalties: penalties,
-      total,
-    }
-  }
+    saveHints(hintsUsed)
+  }, [hintsUsed])
 
   // 1. Session start from onboarding
   const handleStartSession = (newSession: SessionData) => {
     setSession(newSession)
     setCurrentStage('challenge1')
     setCompletedStages([])
-    setScoreState(recalculateScore(0, 0, 0, 0, []))
+    setHintsUsed([])
   }
 
   // 2. Challenge 1 Success
   const handleLoginSuccess = () => {
     if (!completedStages.includes('challenge1')) {
-      const nextCompleted = [...completedStages, 'challenge1' as ChallengeStage]
-      setCompletedStages(nextCompleted)
-      setScoreState((prev) =>
-        recalculateScore(100, prev.c2Points, prev.c3Points, prev.physicalLockBonus, prev.hintsUsed),
-      )
+      setCompletedStages([...completedStages, 'challenge1'])
     }
     setShowVulnerability1Modal(true)
   }
@@ -142,11 +106,7 @@ export function CyberlockApp() {
   const handleCapturePayload = (record: VaultRecord) => {
     setRecoveredRecord(record)
     if (!completedStages.includes('challenge2')) {
-      const nextCompleted = [...completedStages, 'challenge2' as ChallengeStage]
-      setCompletedStages(nextCompleted)
-      setScoreState((prev) =>
-        recalculateScore(prev.c1Points, 200, prev.c3Points, prev.physicalLockBonus, prev.hintsUsed),
-      )
+      setCompletedStages([...completedStages, 'challenge2'])
     }
     setShowVulnerability2Modal(true)
   }
@@ -160,11 +120,7 @@ export function CyberlockApp() {
   const handleUnlockSuccess = (code: string) => {
     setFinalCombination(code)
     if (!completedStages.includes('challenge3')) {
-      const nextCompleted = [...completedStages, 'challenge3' as ChallengeStage]
-      setCompletedStages(nextCompleted)
-      setScoreState((prev) =>
-        recalculateScore(prev.c1Points, prev.c2Points, 150, prev.physicalLockBonus, prev.hintsUsed),
-      )
+      setCompletedStages([...completedStages, 'challenge3'])
     }
     setShowVulnerability3Modal(true)
   }
@@ -174,11 +130,8 @@ export function CyberlockApp() {
     setCurrentStage('success')
   }
 
-  // 5. Physical lock verification bonus
+  // 5. Physical lock verification
   const handleVerifyPhysicalLock = () => {
-    setScoreState((prev) =>
-      recalculateScore(prev.c1Points, prev.c2Points, prev.c3Points, 50, prev.hintsUsed),
-    )
     if (session) {
       setSession({ ...session, physicalLockOpened: true })
     }
@@ -186,17 +139,8 @@ export function CyberlockApp() {
 
   // 6. Hint Reveal
   const handleRevealHint = (hintId: string) => {
-    if (!scoreState.hintsUsed.includes(hintId)) {
-      const nextHints = [...scoreState.hintsUsed, hintId]
-      setScoreState((prev) =>
-        recalculateScore(
-          prev.c1Points,
-          prev.c2Points,
-          prev.c3Points,
-          prev.physicalLockBonus,
-          nextHints,
-        ),
-      )
+    if (!hintsUsed.includes(hintId)) {
+      setHintsUsed((prev) => [...prev, hintId])
     }
   }
 
@@ -207,7 +151,7 @@ export function CyberlockApp() {
     setCurrentStage('onboarding')
     setOnboardingStep('ethics')
     setCompletedStages([])
-    setScoreState(recalculateScore(0, 0, 0, 0, []))
+    setHintsUsed([])
     setRecoveredRecord(null)
     setBrowserUrl('/portal')
   }
@@ -217,13 +161,10 @@ export function CyberlockApp() {
     setCurrentStage(stage)
     if (stage === 'challenge2' && !completedStages.includes('challenge1')) {
       setCompletedStages(['challenge1'])
-      setScoreState((prev) => recalculateScore(100, 0, 0, 0, prev.hintsUsed))
     } else if (stage === 'challenge3') {
       setCompletedStages(['challenge1', 'challenge2'])
-      setScoreState((prev) => recalculateScore(100, 200, 0, 0, prev.hintsUsed))
     } else if (stage === 'success') {
       setCompletedStages(['challenge1', 'challenge2', 'challenge3'])
-      setScoreState((prev) => recalculateScore(100, 200, 150, 50, prev.hintsUsed))
     }
   }
 
@@ -306,7 +247,6 @@ export function CyberlockApp() {
     setSession(newSession)
     setFinalCombination(code)
     setCompletedStages(['challenge1', 'challenge2', 'challenge3'])
-    setScoreState(recalculateScore(100, 200, 150, 0, []))
     setCurrentStage('success')
   }
 
@@ -320,8 +260,7 @@ export function CyberlockApp() {
           serial={session?.serial || 'BESA-0001'}
           teamName={session?.teamName || 'Team Dev'}
           startTime={session?.startTime ?? devFallbackStartTime}
-          score={scoreState.total}
-          hintsUsedCount={scoreState.hintsUsed.length}
+          hintsUsedCount={hintsUsed.length}
           onOpenHints={() => {
             play('pop')
             setShowHintModal(true)
@@ -397,7 +336,7 @@ export function CyberlockApp() {
             serial={session.serial}
             teamName={session.teamName}
             elapsedSeconds={elapsedSeconds}
-            scoreState={scoreState}
+            hintsUsedCount={hintsUsed.length}
             finalCombination={finalCombination}
             onVerifyPhysicalLock={handleVerifyPhysicalLock}
             physicalLockOpened={session.physicalLockOpened}
@@ -425,7 +364,7 @@ export function CyberlockApp() {
       {showHintModal && (
         <HintModal
           currentStage={currentStage}
-          revealedHints={scoreState.hintsUsed}
+          revealedHints={hintsUsed}
           onRevealHint={handleRevealHint}
           onClose={() => setShowHintModal(false)}
         />

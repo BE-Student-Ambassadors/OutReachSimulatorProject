@@ -139,7 +139,7 @@ export function RecordViewer({
                     className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 px-5 py-2.5 font-sans text-xs font-bold uppercase tracking-wider text-slate-950 shadow-md transition active:translate-y-0.5 cursor-pointer"
                   >
                     <Sparkles className="size-4" />
-                    <span>Capture Data & Decode (+200 pts)</span>
+                    <span>Capture Data & Decode</span>
                     <ArrowRight className="size-4" />
                   </button>
                 </div>

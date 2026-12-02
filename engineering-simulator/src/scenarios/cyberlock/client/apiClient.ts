@@ -99,7 +99,7 @@ class CyberlockApiClient {
   public async verifyCombination(
     sessionId: string,
     combination: string,
-  ): Promise<{ success: boolean; message: string; points: number }> {
+  ): Promise<{ success: boolean; message: string }> {
     try {
       return await this.fetchJson('/api/cyberlock/verify', {
         method: 'POST',

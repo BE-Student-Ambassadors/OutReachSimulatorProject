@@ -20,7 +20,6 @@ interface ChallengeTrackerProps {
   serial: string
   teamName: string
   startTime: number
-  score: number
   hintsUsedCount: number
   onOpenHints: () => void
   onOpenFacilitator: () => void
@@ -54,7 +53,6 @@ export function ChallengeTracker({
   serial,
   teamName,
   startTime,
-  score,
   hintsUsedCount,
   onOpenHints,
   onOpenFacilitator,
@@ -325,10 +323,6 @@ export function ChallengeTracker({
                   <div className="flex justify-between">
                     <span>Solved:</span>
                     <span className="text-emerald-400 font-bold">{completedStages.length} / 3</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Score:</span>
-                    <span className="text-[#fdc700] font-bold">{score} pts</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Hints Used:</span>
