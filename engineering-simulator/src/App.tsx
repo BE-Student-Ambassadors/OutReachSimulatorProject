@@ -38,7 +38,10 @@ function initialMode(): Mode {
 export default function App() {
   const [mode, setMode] = useState<Mode>(initialMode)
   const home = () => {
-    history.replaceState(null, '', location.pathname)
+    const q = new URLSearchParams(location.search)
+    const dev = q.get('dev')
+    const keep = q.has('dev') ? (dev ? `?dev=${encodeURIComponent(dev)}` : '?dev') : ''
+    history.replaceState(null, '', location.pathname + keep)
     setMode({ kind: 'start' })
   }
 

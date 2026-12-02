@@ -8,6 +8,8 @@ import {
   CheckCircle2,
   Lock,
   RotateCcw,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react'
 import { play } from '../../../shared/audio/sfx'
 import type { ChallengeStage } from '../types'
@@ -23,9 +25,14 @@ interface ChallengeTrackerProps {
   onOpenHints: () => void
   onOpenFacilitator: () => void
   onSelectStage?: (stage: ChallengeStage) => void
+  onboardingStep?: 'ethics' | 'setup'
+  onSelectOnboardingStep?: (step: 'ethics' | 'setup') => void
   onResetGame?: () => void
   devMode?: boolean
 }
+
+type DevScreen = 'ethics' | 'setup' | 'challenge1' | 'challenge2' | 'challenge3' | 'success'
+const DEV_SCREEN_ORDER: DevScreen[] = ['ethics', 'setup', 'challenge1', 'challenge2', 'challenge3', 'success']
 
 const OBJECTIVES: Record<ChallengeStage, string> = {
   onboarding: 'Initialize team lockbox session.',
@@ -52,12 +59,28 @@ export function ChallengeTracker({
   onOpenHints,
   onOpenFacilitator,
   onSelectStage,
+  onboardingStep = 'ethics',
+  onSelectOnboardingStep,
   onResetGame,
   devMode,
 }: ChallengeTrackerProps) {
   const [elapsed, setElapsed] = useState(0)
   const [showMenu, setShowMenu] = useState(false)
   const isDev = Boolean(import.meta.env.DEV || devMode)
+
+  const currentDevScreen: DevScreen =
+    currentStage === 'onboarding' ? onboardingStep : currentStage
+  const currentDevIdx = DEV_SCREEN_ORDER.indexOf(currentDevScreen)
+
+  const goToDevScreen = (screen: DevScreen) => {
+    play('click')
+    if (screen === 'ethics' || screen === 'setup') {
+      onSelectOnboardingStep?.(screen)
+      onSelectStage?.('onboarding')
+    } else {
+      onSelectStage?.(screen)
+    }
+  }
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -104,6 +127,44 @@ export function ChallengeTracker({
         {/* Left: Interactive Stage Navigation & Serial */}
         <div className="flex items-center gap-2 shrink-0">
           <nav aria-label="Stages" className="inline-flex items-center rounded-xl bg-black/30 p-1 border border-white/10 shadow-inner">
+            {isDev && (
+              <>
+                <button
+                  type="button"
+                  disabled={currentDevIdx <= 0}
+                  onClick={() => goToDevScreen(DEV_SCREEN_ORDER[currentDevIdx - 1])}
+                  className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition"
+                  title="Previous screen"
+                  aria-label="Previous screen"
+                >
+                  <ChevronLeft className="size-3.5" />
+                </button>
+                {(
+                  [
+                    { id: 'ethics', label: 'Rules', title: 'Rules of Engagement' },
+                    { id: 'setup', label: 'Setup', title: 'Mission Setup' },
+                  ] as const
+                ).map((item) => {
+                  const isActive = currentStage === 'onboarding' && onboardingStep === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => goToDevScreen(item.id)}
+                      className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-[#f29813] text-slate-950 shadow-md font-black'
+                          : 'text-slate-200 hover:text-white hover:bg-white/10'
+                      }`}
+                      title={item.title}
+                    >
+                      <span>{item.label}</span>
+                    </button>
+                  )
+                })}
+              </>
+            )}
+
             {STAGES.map((s) => {
               const isActive = currentStage === s.id
               const isCompleted = completedStages.includes(s.id)
@@ -168,6 +229,19 @@ export function ChallengeTracker({
                 <span>★ Debrief</span>
               </button>
             )}
+
+            {isDev && (
+              <button
+                type="button"
+                disabled={currentDevIdx >= DEV_SCREEN_ORDER.length - 1}
+                onClick={() => goToDevScreen(DEV_SCREEN_ORDER[currentDevIdx + 1])}
+                className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition"
+                title="Next screen"
+                aria-label="Next screen"
+              >
+                <ChevronRight className="size-3.5" />
+              </button>
+            )}
           </nav>
 
           <span className="font-mono text-xs font-bold text-[#fdc700] bg-white/10 px-2.5 py-1 rounded-lg border border-white/20">
@@ -176,7 +250,7 @@ export function ChallengeTracker({
         </div>
 
         {/* Center: Prominent Objective */}
-        <div className="flex-1 flex items-center justify-center min-w-0 px-2">
+        <div className={`${isDev ? 'hidden xl:flex' : 'flex'} flex-1 items-center justify-center min-w-0 px-2`}>
           <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1 text-xs font-medium text-slate-100 max-w-full border border-white/15">
             <Target className="size-3.5 text-[#f29813] shrink-0" />
             <span className="truncate font-semibold tracking-wide text-white">

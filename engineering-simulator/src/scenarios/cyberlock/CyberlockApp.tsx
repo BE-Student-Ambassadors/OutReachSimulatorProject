@@ -12,7 +12,6 @@ import { Vulnerability2Card } from './components/challenge2/Vulnerability2Card'
 import { DecoderWorkspace } from './components/challenge3/DecoderWorkspace'
 import { Vulnerability3Card } from './components/challenge3/Vulnerability3Card'
 import { FinalSuccessScreen } from './components/FinalSuccessScreen'
-import { DevToolbar } from './components/dev/DevToolbar'
 import { isCyberlockDevMode } from './services/devMode'
 import { cyberlockService } from './server/cyberlockService'
 import {
@@ -63,12 +62,11 @@ export function CyberlockApp() {
   const [showFacilitatorModal, setShowFacilitatorModal] = useState(false)
   const [showResetConfirmModal, setShowResetConfirmModal] = useState(false)
 
-  // Dev Mode state (strictly enabled via URL parameter ?dev=true)
-  const [devMode, setDevMode] = useState<boolean>(() => isCyberlockDevMode())
-
-  const handleCloseDevMode = () => {
-    setDevMode(false)
-  }
+  // Dev Mode state (enabled via ?dev=true or local dev server)
+  const [devMode] = useState<boolean>(() => isCyberlockDevMode())
+  const isDev = Boolean(import.meta.env.DEV || devMode)
+  const [onboardingStep, setOnboardingStep] = useState<'ethics' | 'setup'>('ethics')
+  const [devFallbackStartTime] = useState<number>(() => Date.now())
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
   useEffect(() => {
     if (!session) return
@@ -207,6 +205,7 @@ export function CyberlockApp() {
     clearSavedSession()
     setSession(null)
     setCurrentStage('onboarding')
+    setOnboardingStep('ethics')
     setCompletedStages([])
     setScoreState(recalculateScore(0, 0, 0, 0, []))
     setRecoveredRecord(null)
@@ -228,26 +227,59 @@ export function CyberlockApp() {
     }
   }
 
-  // 9. Free stage navigation from HUD
+  // 9. Free stage navigation from HUD (initializes a dev session if needed)
   const handleSelectStage = (stage: ChallengeStage) => {
     setCurrentStage(stage)
+    if (stage === 'onboarding') return
+
+    let activeSession = session
+    if (!activeSession) {
+      const cleanSerial = 'BESA-0001'
+      const lockbox = cyberlockService.getLockbox(cleanSerial)
+      activeSession = {
+        sessionId: 'dev_session_' + Date.now().toString(36),
+        serial: cleanSerial,
+        teamName: 'Team Dev',
+        currentStage: stage,
+        completedStages:
+          stage === 'challenge2'
+            ? ['challenge1']
+            : stage === 'challenge3'
+            ? ['challenge1', 'challenge2']
+            : stage === 'success'
+            ? ['challenge1', 'challenge2', 'challenge3']
+            : [],
+        revealedHints: [],
+        startTime: Date.now(),
+        completionTime: stage === 'success' ? Date.now() : null,
+        targetRecordId: lockbox?.recordId || '1003',
+        physicalLockOpened: stage === 'success',
+      }
+      setSession(activeSession)
+    }
+
     if (stage === 'challenge2' && !browserUrl) {
       setBrowserUrl('/portal')
     }
-    // In dev mode, ensure mock recovered record is available when jumping straight to challenge3 or success
     if ((stage === 'challenge3' || stage === 'success') && !recoveredRecord) {
+      const serial = activeSession.serial || 'BESA-0001'
+      const recordId = activeSession.targetRecordId || '1003'
       setRecoveredRecord({
-        id: session?.targetRecordId || '1003',
-        title: `Classified Vault Asset - Storage Unit ${session?.serial || 'BESA-0001'}`,
+        id: recordId,
+        title: `Classified Vault Asset - Storage Unit ${serial}`,
         classification: 'Restricted',
         isRestricted: true,
         accessAllowedInUI: false,
-        serial: session?.serial || 'BESA-0001',
+        serial,
         hexPayload: '34 38 32 36',
         encodingFormat: 'Hexadecimal ASCII Byte Sequence (Base-16)',
-        content: `AUTHORIZED LOGISTICS DATA DUMP:\nPhysical Hardware Asset: ${session?.serial || 'BESA-0001'} (Vault DTI Special)\nRouting Code: Baskin Engineering / DTI Outreach\nSecurity Protocol: Encoded Lock Register (Hardware Lockbox Model 4-Dial)`,
+        content: `AUTHORIZED LOGISTICS DATA DUMP:\nPhysical Hardware Asset: ${serial} (Vault DTI Special)\nRouting Code: Baskin Engineering / DTI Outreach\nSecurity Protocol: Encoded Lock Register (Hardware Lockbox Model 4-Dial)`,
         timestamp: '2026-11-06 09:44:22 PST',
       })
+    }
+    if (stage === 'success') {
+      const lockbox = cyberlockService.getLockbox(activeSession.serial)
+      setFinalCombination(lockbox?.combination || '4826')
     }
   }
 
@@ -280,14 +312,14 @@ export function CyberlockApp() {
 
   return (
     <div className="relative flex flex-col h-full w-full bg-[#f4f6fa] overflow-hidden select-none">
-      {/* Top Challenge Tracker (Active during challenges & debrief) */}
-      {currentStage !== 'onboarding' && session && (
+      {/* Top Challenge Tracker (Active during challenges, debrief, or dev navigation) */}
+      {((currentStage !== 'onboarding' && session) || isDev) && (
         <ChallengeTracker
           currentStage={currentStage}
           completedStages={completedStages}
-          serial={session.serial}
-          teamName={session.teamName}
-          startTime={session.startTime}
+          serial={session?.serial || 'BESA-0001'}
+          teamName={session?.teamName || 'Team Dev'}
+          startTime={session?.startTime ?? devFallbackStartTime}
           score={scoreState.total}
           hintsUsedCount={scoreState.hintsUsed.length}
           onOpenHints={() => {
@@ -299,6 +331,8 @@ export function CyberlockApp() {
             setShowFacilitatorModal(true)
           }}
           onSelectStage={handleSelectStage}
+          onboardingStep={onboardingStep}
+          onSelectOnboardingStep={setOnboardingStep}
           onResetGame={() => setShowResetConfirmModal(true)}
           devMode={devMode}
         />
@@ -311,31 +345,8 @@ export function CyberlockApp() {
             onStartSession={handleStartSession}
             onOpenFacilitator={() => setShowFacilitatorModal(true)}
             onSkipToUnlock={handleSkipToUnlock}
-            onQuickJump={(stage) => {
-              const cleanSerial = 'BESA-0001'
-              const devSession: SessionData = {
-                sessionId: 'dev_session_' + Date.now().toString(36),
-                serial: cleanSerial,
-                teamName: 'Team Dev',
-                currentStage: stage,
-                completedStages:
-                  stage === 'challenge2'
-                    ? ['challenge1']
-                    : stage === 'challenge3'
-                    ? ['challenge1', 'challenge2']
-                    : stage === 'success'
-                    ? ['challenge1', 'challenge2', 'challenge3']
-                    : [],
-                revealedHints: [],
-                startTime: Date.now(),
-                completionTime: stage === 'success' ? Date.now() : null,
-                targetRecordId: '1003',
-                physicalLockOpened: stage === 'success',
-              }
-              setSession(devSession)
-              handleSelectStage(stage)
-            }}
-            devMode={devMode}
+            step={onboardingStep}
+            onStepChange={setOnboardingStep}
           />
         )}
 
@@ -466,27 +477,6 @@ export function CyberlockApp() {
             </div>
           </div>
         </div>
-      )}
-
-      {/* Dev Mode Toolbar (strictly active when opened via ?dev=true) */}
-      {devMode && (
-        <DevToolbar
-          currentStage={currentStage}
-          session={session}
-          onJumpStage={handleJumpStage}
-          onSetSession={setSession}
-          onSetRecoveredRecord={setRecoveredRecord}
-          onSetBrowserUrl={setBrowserUrl}
-          onTriggerModal={(modal) => {
-            if (modal === 'vuln1') setShowVulnerability1Modal(true)
-            else if (modal === 'vuln2') setShowVulnerability2Modal(true)
-            else if (modal === 'vuln3') setShowVulnerability3Modal(true)
-            else if (modal === 'hint') setShowHintModal(true)
-            else if (modal === 'facilitator') setShowFacilitatorModal(true)
-          }}
-          onResetSession={handleReset}
-          onCloseDevMode={handleCloseDevMode}
-        />
       )}
     </div>
   )

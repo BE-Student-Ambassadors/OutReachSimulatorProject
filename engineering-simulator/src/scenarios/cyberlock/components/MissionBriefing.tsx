@@ -10,29 +10,33 @@ import {
 } from 'lucide-react'
 import { play } from '../../../shared/audio/sfx'
 import { cyberlockApi } from '../client/apiClient'
-import type { ChallengeStage, SessionData } from '../types'
+import type { SessionData } from '../types'
 
 interface MissionBriefingProps {
   onStartSession: (session: SessionData) => void
   onOpenFacilitator: () => void
   onSkipToUnlock: (serial: string, teamName: string) => void
-  onQuickJump?: (stage: ChallengeStage) => void
-  devMode?: boolean
+  step?: 'ethics' | 'setup'
+  onStepChange?: (step: 'ethics' | 'setup') => void
 }
 
 export function MissionBriefing({
   onStartSession,
   onOpenFacilitator,
   onSkipToUnlock,
-  onQuickJump,
-  devMode,
+  step: controlledStep,
+  onStepChange,
 }: MissionBriefingProps) {
-  const [step, setStep] = useState<'ethics' | 'setup'>('ethics')
+  const [internalStep, setInternalStep] = useState<'ethics' | 'setup'>('ethics')
+  const step = controlledStep ?? internalStep
+  const setStep = (next: 'ethics' | 'setup') => {
+    setInternalStep(next)
+    onStepChange?.(next)
+  }
   const [serial, setSerial] = useState('BESA-0001')
   const [teamName, setTeamName] = useState('Team Slug')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const isDev = Boolean(import.meta.env.DEV || devMode)
 
   const handleStart = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -290,55 +294,6 @@ export function MissionBriefing({
                 </button>
               ))}
             </div>
-
-            {/* Dev Mode Quick Jump Bar */}
-            {isDev && onQuickJump && (
-              <div className="pt-2 border-t border-dashed border-amber-300/80 bg-amber-50/70 -mx-6 px-6 py-2 flex flex-wrap items-center justify-between gap-1 text-xs">
-                <span className="font-mono font-bold text-amber-800 text-[11px]">🛠 Dev Stage Jump:</span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      play('click')
-                      onQuickJump('challenge1')
-                    }}
-                    className="px-2 py-0.5 rounded bg-white border border-amber-300 text-amber-900 font-bold text-[11px] hover:bg-amber-100 cursor-pointer"
-                  >
-                    1. Access
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      play('click')
-                      onQuickJump('challenge2')
-                    }}
-                    className="px-2 py-0.5 rounded bg-white border border-amber-300 text-amber-900 font-bold text-[11px] hover:bg-amber-100 cursor-pointer"
-                  >
-                    2. Flaw
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      play('click')
-                      onQuickJump('challenge3')
-                    }}
-                    className="px-2 py-0.5 rounded bg-white border border-amber-300 text-amber-900 font-bold text-[11px] hover:bg-amber-100 cursor-pointer"
-                  >
-                    3. Decode
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      play('click')
-                      onQuickJump('success')
-                    }}
-                    className="px-2 py-0.5 rounded bg-white border border-amber-300 text-amber-900 font-bold text-[11px] hover:bg-amber-100 cursor-pointer"
-                  >
-                    ★ Debrief
-                  </button>
-                </div>
-              </div>
-            )}
 
             {/* Footer Navigation */}
             <div className="pt-3 border-t border-[#d8e0ea] flex flex-wrap items-center justify-between gap-2">

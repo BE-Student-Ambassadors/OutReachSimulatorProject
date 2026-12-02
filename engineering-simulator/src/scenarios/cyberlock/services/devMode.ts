@@ -1,24 +1,43 @@
 /**
  * CyberLock Dev Mode Utilities
- * Strictly accessible via `?dev=true` in the URL query parameter.
+ * Accessible via `?dev=true` (or `?dev`) in the URL query parameter and persisted for the tab session.
  */
+
+const DEV_SESSION_KEY = 'besa_cyberlock_dev_mode'
+
+function parseDevParam(params: URLSearchParams): boolean | null {
+  for (const [key, val] of params.entries()) {
+    if (key.toLowerCase() !== 'dev') continue
+    const v = val.toLowerCase()
+    if (v === 'false' || v === '0') return false
+    return true
+  }
+  return null
+}
 
 export function isCyberlockDevMode(): boolean {
   if (typeof window === 'undefined') return false
   try {
-    const searchParams = new URLSearchParams(window.location.search)
-    if (searchParams.get('dev') === 'true' || searchParams.get('dev') === '1') {
-      return true
+    const searchResult = parseDevParam(new URLSearchParams(window.location.search))
+    if (searchResult !== null) {
+      if (searchResult) sessionStorage.setItem(DEV_SESSION_KEY, '1')
+      else sessionStorage.removeItem(DEV_SESSION_KEY)
+      return searchResult
     }
+
     if (window.location.hash) {
       const hashQuery = window.location.hash.split('?')[1]
       if (hashQuery) {
-        const hp = new URLSearchParams(hashQuery)
-        if (hp.get('dev') === 'true' || hp.get('dev') === '1') {
-          return true
+        const hashResult = parseDevParam(new URLSearchParams(hashQuery))
+        if (hashResult !== null) {
+          if (hashResult) sessionStorage.setItem(DEV_SESSION_KEY, '1')
+          else sessionStorage.removeItem(DEV_SESSION_KEY)
+          return hashResult
         }
       }
     }
+
+    return sessionStorage.getItem(DEV_SESSION_KEY) === '1'
   } catch {
     // ignore
   }
